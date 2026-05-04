@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────────────────
+// USER — akun login (admin atau ketua)
+// ─────────────────────────────────────────
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  password  String // disimpan dalam bentuk hash (bcrypt)
+  role      Role     @default(PEGAWAI)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  pegawai Pegawai? // relasi ke tabel Pegawai (opsional)
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  KETUA
+  PEGAWAI
+}
+
+// ─────────────────────────────────────────
+// PEGAWAI — data pegawai yang dikelola admin
+// ─────────────────────────────────────────
+model Pegawai {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  nama      String
+  email     String?
+  telepon   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status StatusClient[] // pegawai bisa update banyak status client
+
+  @@map("pegawai")
+}
+
+// ─────────────────────────────────────────
+// CLIENT — data anak/client
+// ─────────────────────────────────────────
+model Client {
+  id        Int      @id @default(autoincrement())
+  namaAnak  String   @map("nama_anak")
+  namaOrtu  String?  @map("nama_ortu")
+  telepon   String?
+  alamat    String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  status StatusClient[] // satu client bisa punya banyak riwayat status
+
+  @@map("clients")
+}
+
+// ─────────────────────────────────────────
+// STATUS CLIENT — log status dari pegawai ke client
+// ─────────────────────────────────────────
+model StatusClient {
+  id         Int        @id @default(autoincrement())
+  clientId   Int        @map("client_id")
+  pegawaiId  Int        @map("pegawai_id")
+  status     StatusEnum @default(PENDING)
+  keterangan String? // catatan bebas dari pegawai
+  tanggal    DateTime   @default(now()) // untuk filter harian/bulanan/tahunan
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  pegawai Pegawai @relation(fields: [pegawaiId], references: [id], onDelete: Cascade)
+
+  @@map("status_client")
+}
+
+enum StatusEnum {
+  PENDING // belum diproses
+  DIVERIFIKASI // sudah diverifikasi
+  DIPROSES // sedang diproses
+  SELESAI // sudah selesai
+  DITOLAK // ditolak
+}
